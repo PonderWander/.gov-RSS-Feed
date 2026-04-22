@@ -1,0 +1,74 @@
+[
+  {
+    "id": "fda-press",
+    "name": "FDA Press Releases",
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/press-releases/rss.xml",
+    "cat": "health"
+  },
+  {
+    "id": "fda-consumer",
+    "name": "FDA Consumer Updates",
+    "url": "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/consumers/rss.xml",
+    "cat": "health"
+  },
+  {
+    "id": "cdc",
+    "name": "CDC Health News",
+    "url": "https://tools.cdc.gov/podcasts/feed.asp?feedid=183",
+    "cat": "health"
+  },
+  {
+    "id": "fedreg",
+    "name": "Federal Register",
+    "url": "https://www.federalregister.gov/api/v1/documents.rss",
+    "cat": "law"
+  },
+  {
+    "id": "usgs-news",
+    "name": "USGS National News",
+    "url": "https://www.usgs.gov/news/news-releases/national-news-releases?feed=rss",
+    "cat": "science"
+  },
+  {
+    "id": "usgs-quakes",
+    "name": "USGS Significant Earthquakes",
+    "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_week.atom",
+    "cat": "science"
+  },
+  {
+    "id": "nasa",
+    "name": "NASA News",
+    "url": "https://www.nasa.gov/feed/",
+    "cat": "science"
+  },
+  {
+    "id": "noaa-climate",
+    "name": "NOAA Climate Reports",
+    "url": "https://www.ncei.noaa.gov/access/monitoring/monthly-report/rss.xml",
+    "cat": "environment"
+  },
+  {
+    "id": "noaa-nws",
+    "name": "National Weather Service",
+    "url": "https://www.weather.gov/rss",
+    "cat": "environment"
+  },
+  {
+    "id": "epa",
+    "name": "EPA News Releases",
+    "url": "https://www.epa.gov/newsreleases/search/rss",
+    "cat": "environment"
+  },
+  {
+    "id": "nih",
+    "name": "NIH News in Health",
+    "url": "https://newsinhealth.nih.gov/sites/nihNiH/feeds/health_capsules.xml",
+    "cat": "health"
+  },
+  {
+    "id": "congress",
+    "name": "Congress.gov Updates",
+    "url": "https://www.congress.gov/rss/most-viewed-bills.xml",
+    "cat": "law"
+  }
+]

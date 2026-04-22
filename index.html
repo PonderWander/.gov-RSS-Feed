@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gov Feed Home</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f0e;
+    --surface: #141714;
+    --surface2: #1a1d1a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --accent: #4ade80;
+    --accent-dim: rgba(74,222,128,0.12);
+    --text: #e8ede9;
+    --text2: #8a9e8d;
+    --text3: #506053;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --health: #38bdf8;    --health-bg: rgba(56,189,248,0.1);
+    --science: #a78bfa;   --science-bg: rgba(167,139,250,0.1);
+    --law: #fb923c;       --law-bg: rgba(251,146,60,0.1);
+    --env: #4ade80;       --env-bg: rgba(74,222,128,0.1);
+    --news: #94a3b8;      --news-bg: rgba(148,163,184,0.1);
+    --pane-width: 52%;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; overflow: hidden; }
+
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px; pointer-events: none; z-index: 0;
+  }
+
+  #shell { position: relative; z-index: 1; height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── Header ── */
+  header {
+    flex-shrink: 0; padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); gap: 16px; flex-wrap: wrap;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-mark {
+    width: 30px; height: 30px; border: 1.5px solid var(--accent); border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 500;
+  }
+  .logo-text { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--text); letter-spacing: 0.03em; }
+  .logo-text span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .proxy-status {
+    font-family: var(--mono); font-size: 11px;
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border2); color: var(--text3);
+  }
+  .proxy-status.up   { border-color: rgba(74,222,128,0.3); color: var(--accent); }
+  .proxy-status.down { border-color: rgba(248,113,113,0.3); color: #f87171; }
+  .proxy-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .proxy-status.up .proxy-dot { animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .clock-area { font-family: var(--mono); font-size: 12px; color: var(--text2); text-align: right; }
+  #clock    { font-size: 18px; font-weight: 500; color: var(--text); display: block; }
+  #dateline { color: var(--text3); font-size: 10px; margin-top: 1px; }
+
+  /* ── Body ── */
+  #body { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+
+  /* ── Left pane ── */
+  #left { display: flex; flex-direction: column; width: 100%; transition: width 0.28s cubic-bezier(0.4,0,0.2,1); overflow: hidden; min-width: 0; }
+  @media (min-width: 1024px) { #shell.preview-open #left { width: calc(100% - var(--pane-width)); } }
+
+  .notice {
+    flex-shrink: 0; margin: 10px 16px 0;
+    border-radius: 8px; padding: 8px 12px;
+    font-family: var(--mono); font-size: 11px; display: none;
+  }
+  .notice.visible { display: block; }
+  .notice.warn  { background: rgba(251,146,60,0.08); border: 1px solid rgba(251,146,60,0.25); color: #fb923c; }
+  .notice.error { background: rgba(248,113,113,0.08); border: 1px solid rgba(248,113,113,0.25); color: #f87171; }
+
+  .left-toolbar {
+    flex-shrink: 0; padding: 12px 18px 10px;
+    border-bottom: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .stats-strip { display: flex; gap: 16px; flex-wrap: wrap; }
+  .stat { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .stat strong { color: var(--accent); font-weight: 500; }
+
+  .controls { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .search-wrap { position: relative; flex: 1; min-width: 140px; }
+  .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 11px; pointer-events: none; }
+
+  input[type="text"], input[type="url"], select {
+    background: var(--surface); border: 1px solid var(--border2);
+    color: var(--text); font-family: var(--mono); font-size: 11px;
+    border-radius: 6px; padding: 7px 10px; outline: none; transition: border-color 0.15s; width: 100%;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  .search-wrap input { padding-left: 28px; }
+  select {
+    cursor: pointer; color: var(--text2); padding-right: 22px; appearance: none; width: auto;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23506053'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 7px center;
+  }
+  button {
+    background: transparent; border: 1px solid var(--border2); color: var(--text2);
+    font-family: var(--mono); font-size: 11px; border-radius: 6px; padding: 7px 12px;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap; flex-shrink: 0;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  button.primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .add-row {
+    flex-shrink: 0; display: flex; gap: 7px; flex-wrap: wrap; align-items: center;
+    padding: 9px 18px 11px; border-bottom: 1px solid var(--border);
+  }
+  .add-row input[type="text"] { width: 150px; flex-shrink: 0; }
+  .add-row input[type="url"]  { flex: 1; min-width: 160px; }
+
+  /* ── Feed scroll ── */
+  #feed-scroll { flex: 1; overflow-y: auto; padding: 12px 14px 24px; scrollbar-width: thin; scrollbar-color: var(--border2) transparent; }
+  .feeds-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 10px; padding-left: 2px; }
+  .feed-list { display: flex; flex-direction: column; gap: 7px; }
+
+  .feed-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.15s; }
+  .feed-card:hover { border-color: var(--border2); }
+  .feed-card.open  { border-color: rgba(74,222,128,0.35); }
+
+  .feed-top { display: flex; align-items: center; gap: 10px; padding: 11px 13px; }
+  .cat-dot  { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .cat-health .cat-dot      { background: var(--health); }
+  .cat-science .cat-dot     { background: var(--science); }
+  .cat-law .cat-dot         { background: var(--law); }
+  .cat-environment .cat-dot { background: var(--env); }
+  .cat-news .cat-dot, .cat-custom .cat-dot { background: var(--news); }
+
+  .feed-info { flex: 1; min-width: 0; }
+  .feed-name { font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .feed-url  { font-family: var(--mono); font-size: 10px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .feed-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+  .cat-badge { font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 99px; font-weight: 500; }
+  .cat-health .cat-badge      { background: var(--health-bg);  color: var(--health);  }
+  .cat-science .cat-badge     { background: var(--science-bg); color: var(--science); }
+  .cat-law .cat-badge         { background: var(--law-bg);     color: var(--law);     }
+  .cat-environment .cat-badge { background: var(--env-bg);     color: var(--env);     }
+  .cat-news .cat-badge, .cat-custom .cat-badge { background: var(--news-bg); color: var(--news); }
+
+  .feed-status { font-family: var(--mono); font-size: 10px; color: var(--text3); min-width: 58px; text-align: right; }
+  .feed-status.ok    { color: var(--accent); }
+  .feed-status.error { color: #f87171; }
+
+  .btn-icon { background: transparent; border: none; color: var(--text3); font-size: 13px; padding: 3px 5px; cursor: pointer; border-radius: 4px; line-height: 1; transition: color 0.15s; }
+  .btn-icon:hover     { color: var(--text); background: var(--border); }
+  .btn-icon.del:hover { color: #f87171; }
+
+  .chevron { width: 13px; height: 13px; color: var(--text3); transition: transform 0.2s; flex-shrink: 0; }
+  .feed-card.open .chevron { transform: rotate(180deg); }
+
+  .items-panel { border-top: 1px solid var(--border); display: none; }
+  .feed-card.open .items-panel { display: block; }
+
+  .item-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 13px 8px 30px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; }
+  .item-row:hover       { background: var(--surface2); }
+  .item-row:last-child  { border-bottom: none; }
+  .item-row.active      { background: var(--accent-dim); }
+
+  .item-bullet { width: 5px; height: 5px; border-radius: 50%; background: var(--text3); flex-shrink: 0; margin-top: 5px; }
+  .item-row.active .item-bullet { background: var(--accent); }
+
+  .item-body { flex: 1; min-width: 0; }
+  .item-title-text { font-size: 12px; color: var(--text); line-height: 1.4; }
+  .item-row.active .item-title-text { color: var(--accent2); }
+  .item-date { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  .items-msg { padding: 10px 13px 10px 30px; font-family: var(--mono); font-size: 11px; color: var(--text3); }
+  .items-msg.err { color: #f87171; }
+  .empty { text-align: center; padding: 60px 20px; color: var(--text3); font-family: var(--mono); font-size: 12px; }
+
+  /* ── Right preview pane ── */
+  #right {
+    width: 0; flex-shrink: 0; overflow: hidden;
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    background: var(--surface);
+    transition: width 0.28s cubic-bezier(0.4,0,0.2,1);
+  }
+  @media (min-width: 1024px) { #shell.preview-open #right { width: var(--pane-width); } }
+
+  .preview-header {
+    flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px; border-bottom: 1px solid var(--border); gap: 12px; min-width: 0;
+  }
+  .preview-meta { flex: 1; min-width: 0; }
+  .preview-feed-name { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+  .preview-title     { font-size: 12px; font-weight: 500; color: var(--text); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preview-actions   { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  .btn-close {
+    background: transparent; border: 1px solid var(--border2); color: var(--text3);
+    font-family: var(--mono); font-size: 11px; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; transition: all 0.15s; line-height: 1;
+  }
+  .btn-close:hover { border-color: #f87171; color: #f87171; background: rgba(248,113,113,0.08); }
+
+  .btn-open-orig {
+    background: transparent; border: 1px solid var(--border2); color: var(--text3);
+    font-family: var(--mono); font-size: 11px; border-radius: 6px; padding: 5px 10px;
+    cursor: pointer; transition: all 0.15s; text-decoration: none; display: inline-block; line-height: 1;
+  }
+  .btn-open-orig:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  #preview-frame-wrap { flex: 1; overflow: hidden; }
+  #preview-frame { width: 100%; height: 100%; border: none; background: #fff; display: none; }
+</style>
+</head>
+<body>
+<div id="shell">
+
+  <header>
+    <div class="logo">
+      <div class="logo-mark">gov</div>
+      <span class="logo-text">feed<span>.</span>home</span>
+    </div>
+    <div class="header-right">
+      <div class="proxy-status" id="proxy-status">
+        <span class="proxy-dot"></span>
+        <span id="proxy-label">checking...</span>
+      </div>
+      <div class="clock-area">
+        <span id="clock"></span>
+        <span id="dateline"></span>
+      </div>
+    </div>
+  </header>
+
+  <div id="body">
+
+    <!-- Left pane -->
+    <div id="left">
+
+      <div class="notice warn" id="proxy-warn">
+        Proxy not reachable at http://127.0.0.1:8765 — run: python3 /opt/rssproxy/proxy.py
+      </div>
+      <div class="notice error" id="store-error"></div>
+
+      <div class="left-toolbar">
+        <div class="stats-strip">
+          <div class="stat"><strong id="s-feeds">0</strong> feeds</div>
+          <div class="stat">// <strong id="s-loaded">0</strong> loaded</div>
+          <div class="stat">// <strong id="s-articles">0</strong> articles</div>
+        </div>
+        <div class="controls">
+          <div class="search-wrap">
+            <span class="search-icon">&#9906;</span>
+            <input type="text" id="search" placeholder="Filter feeds..." oninput="render()" />
+          </div>
+          <select id="cat-filter" onchange="render()">
+            <option value="">All categories</option>
+            <option value="news">News</option>
+            <option value="health">Health</option>
+            <option value="science">Science</option>
+            <option value="law">Law / Reg</option>
+            <option value="environment">Environment</option>
+            <option value="custom">Other</option>
+          </select>
+          <button onclick="refreshAll()">Refresh all</button>
+        </div>
+      </div>
+
+      <div class="add-row">
+        <input type="text" id="in-name" placeholder="Feed name" />
+        <input type="url"  id="in-url"  placeholder="RSS URL" />
+        <select id="in-cat">
+          <option value="news">News</option>
+          <option value="health">Health</option>
+          <option value="science">Science</option>
+          <option value="law">Law / Reg</option>
+          <option value="environment">Environment</option>
+          <option value="custom">Other</option>
+        </select>
+        <button class="primary" id="add-btn" onclick="addFeed()">Add</button>
+      </div>
+
+      <div id="feed-scroll">
+        <div class="feeds-label">Feeds</div>
+        <div class="feed-list" id="feed-list"></div>
+      </div>
+    </div>
+
+    <!-- Right preview pane -->
+    <div id="right">
+      <div class="preview-header" id="preview-header" style="display:none;">
+        <div class="preview-meta">
+          <div class="preview-feed-name" id="preview-feed-name"></div>
+          <div class="preview-title"     id="preview-title"></div>
+        </div>
+        <div class="preview-actions">
+          <a class="btn-open-orig" id="preview-orig-link" href="#" target="_blank" rel="noopener">open ↗</a>
+          <button class="btn-close" onclick="closePreview()">&#x2715; close</button>
+        </div>
+      </div>
+      <div id="preview-frame-wrap">
+        <iframe id="preview-frame"
+          sandbox="allow-same-origin"
+          referrerpolicy="no-referrer"
+          allow="accelerometer 'none'; autoplay 'none'; camera 'none'; clipboard-write 'none'; encrypted-media 'none'; gyroscope 'none'; picture-in-picture 'none'">
+        </iframe>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const BASE        = 'http://127.0.0.1:8765';
+const FEEDS_URL   = BASE + '/feeds';
+const FETCH_URL   = BASE + '/fetch?url=';
+
+// Runtime state — sourced from proxy, not localStorage
+let feeds      = [];     // [{id,name,url,cat,...}]
+let feedItems  = {};     // { feedId: {status,entries} }
+let expanded   = new Set();
+let activeItem = null;   // {feedId, itemIndex}
+
+// ── Bootstrap ────────────────────────────────────────────────────────────────
+
+async function init() {
+  tick(); setInterval(tick, 1000);
+  const up = await checkProxy();
+  if (up) {
+    await loadFeeds();
+    refreshAll();
+  }
+  setInterval(checkProxy, 30000);
+}
+
+// ── Proxy health ─────────────────────────────────────────────────────────────
+
+async function checkProxy() {
+  const el   = document.getElementById('proxy-status');
+  const lb   = document.getElementById('proxy-label');
+  const warn = document.getElementById('proxy-warn');
+  try {
+    const r = await fetch(BASE + '/', { signal: AbortSignal.timeout(2000) });
+    if (r.ok) {
+      el.className = 'proxy-status up';
+      lb.textContent = 'proxy :8765';
+      warn.classList.remove('visible');
+      return true;
+    }
+  } catch(e) {}
+  el.className = 'proxy-status down';
+  lb.textContent = 'proxy down';
+  warn.classList.add('visible');
+  return false;
+}
+
+// ── Feed store — reads/writes via proxy ──────────────────────────────────────
+
+async function loadFeeds() {
+  try {
+    const r = await fetch(FEEDS_URL, { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    feeds = await r.json();
+    hideStoreError();
+    render();
+  } catch(e) {
+    showStoreError('Could not load feeds from proxy: ' + e.message);
+  }
+}
+
+async function addFeed() {
+  const name = document.getElementById('in-name').value.trim();
+  const url  = document.getElementById('in-url').value.trim();
+  const cat  = document.getElementById('in-cat').value;
+  if (!name || !url) return;
+
+  const id  = 'f' + Date.now();
+  const btn = document.getElementById('add-btn');
+  btn.disabled = true;
+  btn.textContent = 'saving...';
+
+  try {
+    const r = await fetch(FEEDS_URL, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ id, name, url, cat }),
+      signal:  AbortSignal.timeout(5000),
+    });
+
+    if (r.status === 409) { showStoreError('That feed URL is already in your list.'); return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+
+    const feed = await r.json();
+    feeds.push(feed);
+    document.getElementById('in-name').value = '';
+    document.getElementById('in-url').value  = '';
+    hideStoreError();
+    render();
+    fetchFeed(feed.id);
+  } catch(e) {
+    showStoreError('Could not add feed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Add';
+  }
+}
+
+async function removeFeed(id) {
+  try {
+    const r = await fetch(FEEDS_URL + '/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+
+    feeds = feeds.filter(f => f.id !== id);
+    delete feedItems[id];
+    expanded.delete(id);
+    if (activeItem?.feedId === id) closePreview();
+    hideStoreError();
+    render();
+  } catch(e) {
+    showStoreError('Could not remove feed: ' + e.message);
+  }
+}
+
+function showStoreError(msg) {
+  const el = document.getElementById('store-error');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+function hideStoreError() {
+  document.getElementById('store-error').classList.remove('visible');
+}
+
+// ── RSS fetching (ephemeral — articles are never persisted) ──────────────────
+
+function toggleExpand(id) {
+  expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+  if (!feedItems[id]) fetchFeed(id);
+  render();
+}
+
+async function fetchFeed(id) {
+  const feed = feeds.find(f => f.id === id);
+  if (!feed) return;
+  feedItems[id] = { status: 'loading' }; render();
+  try {
+    const r = await fetch(FETCH_URL + encodeURIComponent(feed.url), { signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const xml = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    const entries = [...xml.querySelectorAll('item, entry')].slice(0, 20).map(el => ({
+      title:   el.querySelector('title')?.textContent?.trim() || '(untitled)',
+      link:    el.querySelector('link')?.textContent?.trim() || el.querySelector('link')?.getAttribute('href') || '#',
+      date:    el.querySelector('pubDate,updated,published')?.textContent?.trim() || '',
+      content: (() => {
+        const cd = el.getElementsByTagNameNS('http://purl.org/rss/1.0/modules/content/', 'encoded')[0];
+        return (cd?.textContent || el.querySelector('description')?.textContent || '').trim();
+      })(),
+    }));
+    feedItems[id] = { status: 'ok', entries };
+  } catch(e) {
+    feedItems[id] = { status: 'error', msg: e.message };
+  }
+  render();
+}
+
+function refreshAll() {
+  Object.keys(feedItems).forEach(id => { feedItems[id] = null; });
+  closePreview(); render();
+  feeds.forEach(f => fetchFeed(f.id));
+}
+
+// ── Preview pane ─────────────────────────────────────────────────────────────
+
+function openPreview(feedId, itemIndex) {
+  if (window.innerWidth < 1024) {
+    const fi = feedItems[feedId];
+    if (fi?.entries?.[itemIndex]) window.open(fi.entries[itemIndex].link, '_blank', 'noopener');
+    return;
+  }
+  const feed = feeds.find(f => f.id === feedId);
+  const fi   = feedItems[feedId];
+  if (!feed || !fi?.entries) return;
+
+  activeItem = { feedId, itemIndex };
+  const entry = fi.entries[itemIndex];
+
+  document.getElementById('preview-feed-name').textContent = feed.name;
+  document.getElementById('preview-title').textContent     = entry.title;
+  document.getElementById('preview-orig-link').href        = entry.link;
+  document.getElementById('preview-header').style.display = 'flex';
+
+  const frame = document.getElementById('preview-frame');
+  frame.srcdoc = buildPreviewDoc(entry.title, entry.date, entry.content, entry.link, feed.name);
+  frame.style.display = 'block';
+
+  document.getElementById('shell').classList.add('preview-open');
+  render();
+}
+
+function closePreview() {
+  activeItem = null;
+  document.getElementById('shell').classList.remove('preview-open');
+  document.getElementById('preview-header').style.display = 'none';
+  const frame = document.getElementById('preview-frame');
+  frame.srcdoc = ''; frame.style.display = 'none';
+  render();
+}
+
+function buildPreviewDoc(title, date, content, link, feedName) {
+  const fmtDate = date ? (() => {
+    try { return new Date(date).toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' }); }
+    catch(e) { return date; }
+  })() : '';
+  const safe = (content || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<frame[\s\S]*?>/gi, '')
+    .replace(/<embed[\s\S]*?>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(/\son\w+\s*=\s*["'][^"']*["']/gi, '')
+    .replace(/javascript:/gi, '')
+    .replace(/data:text\/html/gi, '');
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; font-src https:; frame-src 'none'; object-src 'none'; media-src 'none';">
+<base target="_blank">
+<style>
+:root{--bg:#fff;--text:#1a1f1b;--text2:#4a6050;--text3:#9aab9c;--border:#e4ebe5;--accent:#1a6e38;--mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',Georgia,serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0f110f;--text:#dde8de;--text2:#6a8c6c;--text3:#3a5a3c;--border:#1c241c;--accent:#4ade80;}}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.75;}
+body{max-width:660px;margin:0 auto;padding:28px 22px 64px;}
+.feed-tag{font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px;}
+h1{font-size:21px;font-weight:500;line-height:1.3;margin-bottom:10px;}
+.meta{font-family:var(--mono);font-size:11px;color:var(--text3);padding-bottom:18px;margin-bottom:20px;border-bottom:1px solid var(--border);}
+.content{color:var(--text2);}
+.content p{margin-bottom:1em;}
+.content a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;}
+.content h1,.content h2,.content h3{color:var(--text);font-weight:500;margin:1.4em 0 .5em;line-height:1.3;}
+.content h2{font-size:17px;}.content h3{font-size:15px;}
+.content ul,.content ol{padding-left:1.5em;margin-bottom:1em;}
+.content li{margin-bottom:.25em;}
+.content img{max-width:100%;height:auto;border-radius:5px;margin:1em 0;}
+.content table{width:100%;border-collapse:collapse;margin:1em 0;font-size:13px;}
+.content th,.content td{padding:7px 9px;border:1px solid var(--border);text-align:left;}
+.content th{font-weight:500;background:var(--border);}
+.content blockquote{border-left:3px solid var(--border);padding-left:1em;color:var(--text3);margin:1em 0;}
+.content pre,.content code{font-family:var(--mono);font-size:12px;background:var(--border);padding:2px 5px;border-radius:3px;}
+.content pre{padding:1em;overflow-x:auto;margin:1em 0;}
+.no-content{font-family:var(--mono);font-size:12px;color:var(--text3);padding:20px 0;}
+.orig-link{display:inline-block;margin-top:28px;font-family:var(--mono);font-size:11px;color:var(--accent);text-decoration:none;border:1px solid currentColor;padding:6px 12px;border-radius:6px;}
+</style></head><body>
+<div class="feed-tag">${esc(feedName)}</div>
+<h1>${esc(title)}</h1>
+<div class="meta">${fmtDate}</div>
+<div class="content">${safe || '<div class="no-content">No inline content — open the original article to read.</div>'}</div>
+<a class="orig-link" href="${esc(link)}">read original ↗</a>
+</body></html>`;
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+function fmtDate(s) {
+  if (!s) return '';
+  try { return new Date(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); } catch(e) { return s.slice(0,16); }
+}
+function catLabel(cat) {
+  return {health:'Health',science:'Science',law:'Law / Reg',news:'News',environment:'Environment',custom:'Other'}[cat] || cat;
+}
+
+function render() {
+  const search  = document.getElementById('search').value.toLowerCase();
+  const catF    = document.getElementById('cat-filter').value;
+  const visible = feeds.filter(f =>
+    (!catF || f.cat === catF) &&
+    (!search || f.name.toLowerCase().includes(search) || f.url.toLowerCase().includes(search))
+  );
+
+  document.getElementById('s-feeds').textContent    = feeds.length;
+  document.getElementById('s-loaded').textContent   = Object.values(feedItems).filter(v => v?.status === 'ok').length;
+  document.getElementById('s-articles').textContent = Object.values(feedItems).filter(v => v?.status === 'ok').reduce((a,v) => a + (v.entries?.length||0), 0);
+
+  const chevron = `<svg class="chevron" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const list = document.getElementById('feed-list');
+
+  if (!visible.length) { list.innerHTML = '<div class="empty">No feeds found.</div>'; return; }
+
+  list.innerHTML = visible.map(f => {
+    const fi     = feedItems[f.id];
+    const isOpen = expanded.has(f.id);
+
+    let statusHtml = '<span class="feed-status"></span>';
+    if (fi?.status === 'loading') statusHtml = '<span class="feed-status">loading...</span>';
+    else if (fi?.status === 'error') statusHtml = `<span class="feed-status error" title="${fi.msg}">error</span>`;
+    else if (fi?.status === 'ok')   statusHtml = `<span class="feed-status ok">${fi.entries.length} items</span>`;
+
+    let itemsInner = '';
+    if (isOpen) {
+      if (!fi || fi.status === 'loading') itemsInner = '<div class="items-msg">Fetching...</div>';
+      else if (fi.status === 'error')     itemsInner = `<div class="items-msg err">Error: ${fi.msg}</div>`;
+      else itemsInner = fi.entries.map((e, i) => {
+        const isActive = activeItem?.feedId === f.id && activeItem?.itemIndex === i;
+        return `<div class="item-row${isActive ? ' active' : ''}" onclick="openPreview('${f.id}',${i})">
+          <span class="item-bullet"></span>
+          <div class="item-body">
+            <div class="item-title-text">${e.title}</div>
+            ${e.date ? `<div class="item-date">${fmtDate(e.date)}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    return `<div class="feed-card cat-${f.cat}${isOpen ? ' open' : ''}">
+      <div class="feed-top" onclick="toggleExpand('${f.id}')">
+        <span class="cat-dot"></span>
+        <div class="feed-info">
+          <div class="feed-name">${f.name}</div>
+          <div class="feed-url">${f.url}</div>
+        </div>
+        <div class="feed-right">
+          <span class="cat-badge">${catLabel(f.cat)}</span>
+          ${statusHtml}
+          <button class="btn-icon" title="Refresh" onclick="event.stopPropagation();feedItems['${f.id}']=null;render();fetchFeed('${f.id}')">&#8635;</button>
+          <button class="btn-icon del" title="Remove" onclick="event.stopPropagation();removeFeed('${f.id}')">&#x2715;</button>
+          ${chevron}
+        </div>
+      </div>
+      ${isOpen ? `<div class="items-panel">${itemsInner}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ── Clock ────────────────────────────────────────────────────────────────────
+
+function tick() {
+  const now = new Date();
+  document.getElementById('clock').textContent    = now.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('dateline').textContent = now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}).toUpperCase();
+}
+
+init();
+</script>
+</body>
+</html>
